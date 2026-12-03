@@ -11,22 +11,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg-blob blob-1"></div>
-  <div class="bg-blob blob-2"></div>
-  <div class="bg-blob blob-3"></div>
+  <div class="bg-scene" aria-hidden="true"></div>
+  <div class="bg-scrim" aria-hidden="true"></div>
 
   <!-- Sağ üst köşede ses açma/kapama butonu (tüm ekranlarda erişilebilir) -->
-  <button id="btn-sound" class="btn-sound" type="button" title="Sesi kapat">🔊</button>
+  <button id="btn-sound" class="btn-sound" type="button" title="Sesi kapat"><span data-icon="soundOn" data-size="md"></span></button>
 
   <main class="app">
     <header class="logo">
-      <span class="logo-emoji">🕵️</span>
       <h1>Act Like <span>NPC</span></h1>
       <p class="tagline">Kalabalığa karış. Fark edilme.</p>
     </header>
 
     <!-- 1. TAKMA AD -->
-    <section id="screen-nick" class="screen card">
+    <section id="screen-nick" class="screen card paper-card">
+      <span class="screw s-tl"></span><span class="screw s-tr"></span>
+      <span class="screw s-bl"></span><span class="screw s-br"></span>
+      <span class="sticker st-info" data-icon="stickerInfo" data-size="lg"></span>
+      <span class="sticker st-rainbow" data-icon="stickerRainbow" data-size="lg"></span>
       <h2>Takma adın ne?</h2>
       <form id="nick-form" autocomplete="off">
         <input id="nick-input" type="text" maxlength="16" placeholder="örn. Gölge">
@@ -37,12 +39,16 @@
     </section>
 
     <!-- 2. ANA MENÜ -->
-    <section id="screen-menu" class="screen card" hidden>
-      <p class="greeting">Merhaba, <strong id="menu-nick"></strong> 👋
+    <section id="screen-menu" class="screen card paper-card" hidden>
+      <span class="screw s-tl"></span><span class="screw s-tr"></span>
+      <span class="screw s-bl"></span><span class="screw s-br"></span>
+      <span class="sticker st-info" data-icon="stickerInfo" data-size="lg"></span>
+      <span class="sticker st-rainbow" data-icon="stickerRainbow" data-size="lg"></span>
+      <p class="greeting">Merhaba, <strong id="menu-nick"></strong>
         <a href="#" id="change-nick">(değiştir)</a>
       </p>
 
-      <button id="btn-create" class="btn btn-primary btn-big">🎮 Oyun Kur</button>
+      <button id="btn-create" class="btn btn-primary btn-big"><span data-icon="play" data-size="md"></span> Oyun Kur</button>
 
       <div class="divider"><span>ya da</span></div>
 
@@ -58,57 +64,88 @@
       <p id="menu-info" class="info" hidden></p>
 
       <div class="menu-footer">
-        <button id="btn-help-menu" type="button" class="btn btn-small">❓ Nasıl oynanır?</button>
+        <button id="btn-help-menu" type="button" class="btn btn-small"><span data-icon="help" data-size="sm"></span> Nasıl oynanır?</button>
       </div>
     </section>
 
     <!-- 4. LOBİ -->
-    <section id="screen-lobby" class="screen card" hidden>
-      <p class="label">Oda kodu</p>
-      <div id="lobby-code" class="room-code"></div>
-      <div class="row row-center">
-        <button id="btn-copy-code" class="btn btn-small">📋 Kodu kopyala</button>
-        <button id="btn-copy-link" class="btn btn-small">🔗 Davet linkini kopyala</button>
-        <button id="btn-help-lobby" type="button" class="btn btn-small">❓ Nasıl oynanır?</button>
+    <section id="screen-lobby" class="screen lobby-shell" hidden>
+      <!-- Üst geniş kart: Oyuncular & Ok Rengi Seçimi -->
+      <div class="paper-card lobby-players-card">
+        <span class="sticker st-info" data-icon="stickerInfo" data-size="lg"></span>
+        <span class="sticker st-trophy" data-icon="trophy" data-size="md"></span>
+        <span class="sticker st-rainbow" data-icon="stickerRainbow" data-size="lg"></span>
+
+        <h3 class="lobby-card-title">Oyuncular (<span id="player-count">0/10</span>)</h3>
+
+        <div class="players-carousel">
+          <button id="players-prev" type="button" class="carousel-btn" aria-label="Önceki oyuncular"><span data-icon="arrowLeft" data-size="sm"></span></button>
+          <ul id="player-list" class="player-slots"></ul>
+          <button id="players-next" type="button" class="carousel-btn" aria-label="Sonraki oyuncular"><span data-icon="arrowRight" data-size="sm"></span></button>
+        </div>
+
+        <div id="color-picker-box" class="color-bar-row">
+          <span class="color-bar-label">Renk seçin</span>
+          <div id="color-options" class="color-options"></div>
+        </div>
       </div>
-      <p id="copy-feedback" class="info" hidden></p>
 
-      <h3>Oyuncular <span id="player-count" class="pill"></span></h3>
-      <ul id="player-list" class="player-list"></ul>
+      <!-- Alt 2 sütunlu panel -->
+      <div class="lobby-bottom-grid">
+        <!-- Sol: Oyun Ayarları -->
+        <div id="settings-box" class="paper-card settings-box">
+          <span class="screw s-tl"></span><span class="screw s-tr"></span>
+          <span class="screw s-bl"></span><span class="screw s-br"></span>
+          <span class="sticker st-alert" data-icon="stickerAlert" data-size="md"></span>
+          <span class="sticker st-ticket" data-icon="stickerTicket" data-size="md"></span>
+          <span class="sticker st-tools" data-icon="stickerTools" data-size="md"></span>
 
-      <!-- Ok rengi seçimi: her renk sadece 1 oyuncuya ait olabilir -->
-      <div id="color-picker-box" class="color-picker-box">
-        <h3>🔻 Ok Rengin</h3>
-        <div id="color-options" class="color-options"></div>
-      </div>
+          <h3 class="lobby-card-title">Oyun Ayarları <span id="settings-lock" class="pill" hidden>(Sadece lider değiştirebilir)</span></h3>
 
-      <!-- Oyun ayarları: sadece lider değiştirir, herkes görür -->
-      <div id="settings-box" class="settings-box">
-        <h3>⚙️ Oyun Ayarları <span id="settings-lock" class="pill" hidden>🔒 Sadece lider değiştirir</span></h3>
-        <div class="setting-row">
-          <span class="setting-label">Tur sayısı</span>
-          <div class="stepper">
-            <button id="rounds-minus" type="button" class="btn btn-small step-btn" aria-label="Tur sayısını azalt">−</button>
-            <span id="rounds-value" class="step-value">3</span>
-            <button id="rounds-plus" type="button" class="btn btn-small step-btn" aria-label="Tur sayısını artır">+</button>
+          <div class="setting-row">
+            <span class="setting-label">Tur sayısı</span>
+            <div class="stepper">
+              <button id="rounds-minus" type="button" class="btn step-btn step-minus" aria-label="Tur sayısını azalt"><span data-icon="minus" data-size="sm"></span></button>
+              <span id="rounds-value" class="step-value">3</span>
+              <button id="rounds-plus" type="button" class="btn step-btn step-plus" aria-label="Tur sayısını artır"><span data-icon="plus" data-size="sm"></span></button>
+            </div>
           </div>
+          <div class="setting-row">
+            <span class="setting-label">Tur süresi</span>
+            <div id="minutes-options" class="seg"></div>
+          </div>
+          <div class="setting-row">
+            <span class="setting-label">NPC yoğunluğu</span>
+            <div id="density-options" class="seg"></div>
+          </div>
+          <p id="npc-estimate" class="hint npc-estimate"></p>
         </div>
-        <div class="setting-row">
-          <span class="setting-label">Tur süresi</span>
-          <div id="minutes-options" class="seg"></div>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">NPC yoğunluğu</span>
-          <div id="density-options" class="seg"></div>
-        </div>
-        <p id="npc-estimate" class="hint npc-estimate"></p>
-      </div>
 
-      <p id="lobby-status" class="hint"></p>
+        <!-- Sağ: Oda Bilgileri & Bağlantı -->
+        <div class="paper-card lobby-info-card">
+          <span class="screw s-tl"></span><span class="screw s-tr"></span>
+          <span class="screw s-bl"></span><span class="screw s-br"></span>
 
-      <div class="row row-center lobby-actions">
-        <button id="btn-ready" class="btn btn-primary btn-big">✅ Hazırım</button>
-        <button id="btn-leave" class="btn btn-danger">🚪 Odadan çık</button>
+          <h3 class="lobby-card-title">Oda Bilgileri &amp; Bağlantı</h3>
+          <p class="label">Oda Kodu</p>
+          <div id="lobby-code" class="room-code"></div>
+
+          <div class="row row-center info-btn-row">
+            <button id="btn-copy-code" type="button" class="btn btn-small"><span data-icon="copy" data-size="sm"></span> Kodu kopyala</button>
+            <button id="btn-copy-link" type="button" class="btn btn-small"><span data-icon="link" data-size="sm"></span> Davet linkini kopyala</button>
+            <button id="btn-help-lobby" type="button" class="btn btn-small"><span data-icon="help" data-size="sm"></span> Nasıl oynanır?</button>
+          </div>
+          <p id="copy-feedback" class="info" hidden></p>
+
+          <p id="lobby-status" class="hint"></p>
+
+          <div class="row row-center lobby-actions">
+            <button id="btn-ready" type="button" class="btn btn-ready btn-big"><span data-icon="check" data-size="md"></span> Hazırım</button>
+            <button id="btn-leave" type="button" class="btn btn-danger btn-big"><span data-icon="door" data-size="md"></span> Odadan çık</button>
+          </div>
+
+          <p class="hint lobby-keys"><span data-icon="play" data-size="xs"></span> <strong>WASD:</strong> Yürü · <strong>Boşluk:</strong> Etkileşim · <strong>Q/E:</strong> Yetenek</p>
+        </div>
       </div>
     </section>
   </main>
@@ -123,6 +160,9 @@
       <div id="role-badge" class="role-badge"></div>
       <div id="role-hint" class="role-hint"></div>
 
+      <!-- Avcı: kalıcı Q hatırlatma rozeti (tur boyunca görünür) -->
+      <div id="cull-badge" class="cull-badge" hidden></div>
+
       <!-- Saklanan: görev listesi -->
       <div id="task-panel" class="task-panel" hidden>
         <ul id="task-list"></ul>
@@ -131,15 +171,15 @@
 
       <!-- Avcı: silah kilidi -->
       <div id="gun-panel" class="gun-panel" hidden>
-        <span class="gun-label">🔫 Silah</span>
+        <span class="gun-label"><span data-icon="seeker" data-size="sm"></span> Silah</span>
         <div class="gun-bar"><div id="gun-fill" class="gun-fill"></div></div>
         <span id="gun-text" class="gun-text">Hazır</span>
       </div>
 
-      <!-- Seçilen yetenek butonu (tıklanabilir + Q) -->
+      <!-- Q yetenek butonu (Avcı: Kalabalığı Azalt · Saklanan: Kıyafet Değiştirme) -->
       <button id="skill-btn" class="skill-btn" type="button" hidden>
         <span class="skill-icon-wrap">
-          <span id="skill-icon" class="skill-icon">✨</span>
+          <span id="skill-icon" class="skill-icon"></span>
           <!-- Yeniden dolma: dolan halka + geri sayım -->
           <span id="skill-cd" class="skill-cd" hidden><span id="skill-cd-text" class="skill-cd-text"></span></span>
         </span>
@@ -150,24 +190,24 @@
         <kbd class="skill-key">Q</kbd>
       </button>
 
-      <!-- Avcı 2. yetenek butonu: Radar Bombası (tıklanabilir + R) -->
-      <button id="radar-btn" class="skill-btn" type="button" hidden>
+      <!-- E yetenek butonu (Avcı: Radar Bombası · Saklanan: Sis Bombası) -->
+      <button id="skill-e-btn" class="skill-btn" type="button" hidden>
         <span class="skill-icon-wrap">
-          <span id="radar-icon" class="skill-icon">📡</span>
-          <span id="radar-cd" class="skill-cd" hidden><span id="radar-cd-text" class="skill-cd-text"></span></span>
+          <span id="skill-e-icon" class="skill-icon"></span>
+          <span id="skill-e-cd" class="skill-cd" hidden><span id="skill-e-cd-text" class="skill-cd-text"></span></span>
         </span>
         <span class="skill-meta">
-          <strong id="radar-name">Radar Bombası</strong>
-          <small id="radar-status">Hazır</small>
+          <strong id="skill-e-name">Yetenek</strong>
+          <small id="skill-e-status">Hazır</small>
         </span>
-        <kbd class="skill-key">R</kbd>
+        <kbd class="skill-key">E</kbd>
       </button>
 
-      <div id="spectator-note" class="spectator-note" hidden>👻 İzleyici modundasın</div>
+      <div id="spectator-note" class="spectator-note" hidden><span data-icon="ghost" data-size="sm"></span> İzleyici modundasın</div>
     </div>
 
     <div class="hud scoreboard">
-      <h4>🏆 Puanlar</h4>
+      <h4><span data-icon="trophy" data-size="sm"></span> Puanlar</h4>
       <ul id="score-list"></ul>
     </div>
 
@@ -182,17 +222,17 @@
       <div>Çizim süresi: <strong id="perf-draw">0.00 ms</strong></div>
     </div>
 
-    <!-- Tur başı 10 sn yetenek seçimi -->
-    <div id="skill-pick" class="skill-pick" hidden>
+    <!-- Tur başı 3 sn kısa bilgi kartı -->
+    <div id="round-intro" class="skill-pick" hidden>
       <div class="skill-pick-card">
         <div class="skill-pick-head">
-          <span id="pick-role-pill" class="pick-role-pill"></span>
-          <span id="pick-timer" class="pick-timer">⏱ 10</span>
+          <span id="intro-role-pill" class="pick-role-pill"></span>
+          <span id="intro-timer" class="pick-timer">⏱ 3</span>
         </div>
-        <p id="pick-round" class="pick-round"></p>
-        <h2 id="pick-title">Yeteneğini Seç</h2>
-        <p id="pick-sub" class="pick-sub">Kimse başkasının yeteneğini görmez. Süre bitince rastgele verilir.</p>
-        <div id="skill-cards" class="skill-cards"></div>
+        <p id="intro-round" class="pick-round"></p>
+        <h2 id="intro-title">Senin yeteneklerin: Q ve E</h2>
+        <p id="intro-sub" class="pick-sub"></p>
+        <div id="intro-cards" class="skill-cards"></div>
       </div>
     </div>
 
@@ -203,7 +243,7 @@
         <p id="overlay-sub"></p>
         <table id="overlay-table" class="overlay-table"></table>
         <div id="overlay-actions" class="overlay-actions" hidden>
-          <button id="btn-back-lobby" type="button" class="btn btn-primary">🏠 Lobiye dön</button>
+          <button id="btn-back-lobby" type="button" class="btn btn-primary"><span data-icon="door" data-size="sm"></span> Lobiye dön</button>
         </div>
         <p id="overlay-foot" class="overlay-foot"></p>
       </div>
@@ -213,46 +253,47 @@
   <!-- NASIL OYNANIR PENCERESİ -->
   <div id="help-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <h2 id="help-title">📖 Nasıl Oynanır?</h2>
+      <h2 id="help-title"><span data-icon="help" data-size="md"></span> Nasıl Oynanır?</h2>
 
       <div class="help-grid">
         <div class="help-col help-hider">
-          <h3>🕵️ Saklanan</h3>
+          <h3><span data-icon="hider" data-size="sm"></span> Saklanan</h3>
           <ul>
-            <li><strong>🎮 Kontroller:</strong> <code>WASD</code> / Oklar yürü · <code>E</code> görev · <code>Q</code> yetenek</li>
-            <li><strong>📋 Görev sırası:</strong> 💎 Haritadaki herhangi 3 elması topla (E ile anında; ~%40'ı kapalı alanlardadır ve <strong>avcı kapalı alandaki elmasları da her zaman görür</strong>) → 🗿 Açık alandaki 6 heykelden birini incele (3 sn) → 🎯 VIP</li>
-            <li><strong>👑 Aktif VIP (3 vuruş):</strong> Heykel görevini bitirdiğinde VIP'n <strong>aktif</strong> olur; bu andan itibaren <strong>avcı da VIP'yi (kapalı alanlarda bile) üstünde 👑 ve 3 çentikli can göstergesiyle görür</strong>. Yanında (30 br) her <code>E</code> 1 çentik düşürür; avcı canın azaldığını görebilir, dikkat!</li>
-            <li><strong>🎭 NPC gibi davran:</strong> Kısa kısa yürü, ara sıra dur, çatı altlarına ya da elmas/heykel yanına uğra. NPC'ler de heykel inceler.</li>
-            <li><strong>✨ Yetenekler:</strong> 👕 Kıyafet Değiştirme (2 hak) · 🌫️ Sis Bombası (10 sn avcıdan gizler, hak sınırı yok; attıktan <strong>15 sn</strong> sonra yeniden dolar)</li>
+            <li><strong>Kontroller:</strong> <code>WASD</code> / Oklar yürü · <code>Boşluk</code> etkileşim (elmas, heykel, VIP) · <code>Q</code> Kıyafet Değiştirme · <code>E</code> Sis Bombası</li>
+            <li><strong>Görev sırası:</strong> <span data-icon="diamond" data-size="xs"></span> Haritadaki herhangi 3 elması topla (<code>Boşluk</code> ile anında; ~%40'ı kapalı alanlardadır ve <strong>avcı kapalı alandaki elmasları da her zaman görür</strong>) → <span data-icon="statue" data-size="xs"></span> Açık alandaki 6 heykelden birini incele (3 sn) → <span data-icon="target" data-size="xs"></span> VIP</li>
+            <li><strong>Aktif VIP (3 vuruş):</strong> Heykel görevini bitirdiğinde VIP'n <strong>aktif</strong> olur; bu andan itibaren <strong>avcı da VIP'yi (kapalı alanlarda bile) üstünde <span data-icon="crown" data-size="xs"></span> ve 3 çentikli can göstergesiyle görür</strong>. Yanında (30 br) her <code>Boşluk</code> 1 çentik düşürür; avcı canın azaldığını görebilir, dikkat!</li>
+            <li><strong>NPC gibi davran:</strong> Kısa kısa yürü, ara sıra dur, çatı altlarına ya da elmas/heykel yanına uğra. NPC'ler de heykel inceler ve çatı altında kıyafet değiştirir.</li>
+            <li><span data-icon="disguise" data-size="xs"></span> <strong>Kıyafet Değiştirme (<code>Q</code>):</strong> Anında farklı kıyafet ve şapkaya geçer. Tur boyunca <strong>3 hak</strong>, her kullanımdan sonra <strong>5 sn</strong> bekleme süresi vardır.</li>
+            <li><span data-icon="smoke" data-size="xs"></span> <strong>Sis Bombası (<code>E</code>):</strong> Bulunduğun yere <strong>10 sn</strong> süren 90 br sis bırakır (avcı göremez, saklananlar yarı saydam görür). Atıldığı anda <strong>15 sn</strong> bekleme başlar, tur boyunca sınırsız kullanılır.</li>
           </ul>
         </div>
 
         <div class="help-col help-seeker">
-          <h3>🔫 Avcı</h3>
+          <h3><span data-icon="seeker" data-size="sm"></span> Avcı</h3>
           <ul>
-            <li><strong>🎯 Ateş ve VIP cezası:</strong> Fareyle tıkla. Masum NPC <strong>−2 puan</strong> (2 sn kilit); boşa atış <strong>0,5 sn</strong> kilit. <strong>Aktif VIP'yi (👑) vurursan −10 puan</strong> ve 2 sn kilit alırsın, saklanana tam canlı yeni VIP atanır!</li>
-            <li><strong>🔍 Kapalı alanlar, elmaslar ve VIP'ler:</strong> Çatı altındaki karakterleri sadece nişangâhın <strong>80 br</strong> çevresinde görürsün; fakat <strong>kapalı alanlardaki elmasları ve aktif VIP'leri (👑 + 3 çentik can) nişangâh olmadan da her zaman görürsün</strong>.</li>
-            <li><strong>🧹 Kalabalığı Azalt (<code>Q</code>):</strong> Turda 1 hak; son <strong>1:30</strong>'da (kısa turlarda sürenin yarısı kala) açılır ve hayatta olan NPC'lerin <strong>%20</strong>'sini siler.</li>
-            <li><strong>📡 Radar Bombası (<code>R</code>):</strong> <code>R</code> ile nişan al, haritada tıkla. <strong>0,8 sn</strong>'de düşer; <strong>130 br</strong> daire içindeki canlı gerçek oyuncuların (çatı ve sis içindekiler dahil, NPC/VIP hariç) sayısını <strong>3 sn</strong> boyunca sadece sana gösterir. (<strong>15 sn</strong> bekleme süresi, sınırsız kullanım)</li>
+            <li><strong>Ateş ve VIP cezası:</strong> Fareyle tıkla. Masum NPC <strong>−2 puan</strong> (2 sn kilit); boşa atış <strong>0,5 sn</strong> kilit. <strong>Aktif VIP'yi (<span data-icon="crown" data-size="xs"></span>) vurursan −10 puan</strong> ve 2 sn kilit alırsın, saklanana tam canlı yeni VIP atanır!</li>
+            <li><strong>Kapalı alanlar, elmaslar ve VIP'ler:</strong> Çatı altındaki karakterleri sadece nişangâhın <strong>80 br</strong> çevresinde görürsün; fakat <strong>kapalı alanlardaki elmasları ve aktif VIP'leri (<span data-icon="crown" data-size="xs"></span> + 3 çentik can) nişangâh olmadan da her zaman görürsün</strong>.</li>
+            <li><span data-icon="cull" data-size="xs"></span> <strong>Kalabalığı Azalt (<code>Q</code>):</strong> Turda <strong>1 hak</strong>; son <strong>1:30</strong>'da (kısa turlarda sürenin yarısı kala) açılır ve hayatta olan NPC'lerin <strong>%25</strong>'ini siler (oyuncular silinmez).</li>
+            <li><span data-icon="radar" data-size="xs"></span> <strong>Radar Bombası (<code>E</code>):</strong> <code>E</code> ile nişan al, haritada tıkla. <strong>0,8 sn</strong>'de düşer; <strong>130 br</strong> daire içindeki canlı gerçek oyuncuların (çatı ve sis içindekiler dahil, NPC/VIP hariç) sayısını <strong>3 sn</strong> boyunca sadece sana gösterir. (<strong>15 sn</strong> bekleme süresi, sınırsız kullanım, açılış kısıtı yok)</li>
           </ul>
         </div>
       </div>
 
       <div class="help-scores">
-        <h4>⚙️ Lobi Ayarları</h4>
+        <h4><span data-icon="settings" data-size="xs"></span> Lobi Ayarları</h4>
         <p class="help-text">Lobi lideri <strong>tur sayısını (1–10)</strong>, <strong>tur süresini (1–5 dk)</strong> ve <strong>NPC yoğunluğunu (Az / Normal / Çok)</strong> seçer; ayar değişince herkesin hazırlığı sıfırlanır. Her tur sıradaki oyuncu avcı olur; tur sayısı oyuncu sayısından fazlaysa sıra baştan başlar.</p>
       </div>
 
       <div class="help-scores">
-        <h4>🏆 Puan Tablosu</h4>
+        <h4><span data-icon="trophy" data-size="xs"></span> Puan Tablosu</h4>
         <div class="score-badges">
-          <span>💎 Elmas: <b>+3</b></span>
-          <span>🗿 Heykel: <b>+4</b></span>
-          <span>🎯 VIP: <b>+5</b></span>
-          <span>⏱ Hayatta Kal: <b>+2</b></span>
-          <span>🔫 Yakala: <b>+5</b></span>
-          <span>💥 Masum NPC: <b class="bad">−2</b></span>
-          <span>👑 VIP Vurma: <b class="bad">−10</b></span>
+          <span><span data-icon="diamond" data-size="xs"></span> Elmas: <b>+3</b></span>
+          <span><span data-icon="statue" data-size="xs"></span> Heykel: <b>+4</b></span>
+          <span><span data-icon="target" data-size="xs"></span> VIP: <b>+5</b></span>
+          <span><span data-icon="timer" data-size="xs"></span> Hayatta Kal: <b>+2</b></span>
+          <span><span data-icon="seeker" data-size="xs"></span> Yakala: <b>+5</b></span>
+          <span><span data-icon="dead" data-size="xs"></span> Masum NPC: <b class="bad">−2</b></span>
+          <span><span data-icon="crown" data-size="xs"></span> VIP Vurma: <b class="bad">−10</b></span>
         </div>
       </div>
 
@@ -263,6 +304,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="icons.js"></script>
   <script src="sound.js"></script>
   <script src="game.js"></script>
   <script src="client.js"></script>

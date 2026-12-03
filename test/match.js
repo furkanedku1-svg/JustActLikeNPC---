@@ -76,7 +76,7 @@ const score = (s, nick) => (s.scores || []).find((p) => p.name === nick);
 
 (async () => {
   const server = spawn(process.execPath, [path.join(PROJECT, 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), ROUND_TIME: String(ROUND_TIME), ROUND_END_MS: '1500', SKILL_PICK_TIME: '2' },
+    env: { ...process.env, PORT: String(PORT), ROUND_TIME: String(ROUND_TIME), ROUND_END_MS: '1500', ROUND_INTRO_TIME: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverErr = '';
@@ -93,9 +93,7 @@ const score = (s, nick) => (s.scores || []).find((p) => p.name === nick);
     const roundEnds = [];
     all.forEach((s) => s.emit('player:toggleReady'));
     await Promise.all(all.map((s) => once(s, 'game:init')));
-    const play1 = Promise.all(all.map((s) => once(s, 'game:playStart')));
-    all.filter((s) => s.init.role === 'hider').forEach((s) => s.emit('game:pickSkill', { skillId: s.init.skillOptions[0].id }));
-    await play1;
+    await Promise.all(all.map((s) => once(s, 'game:playStart')));
     await sleep(400);
     map = A.init.map;
     A.on('round:end', (d) => roundEnds.push(d));
@@ -293,7 +291,7 @@ const score = (s, nick) => (s.scores || []).find((p) => p.name === nick);
     ok(seekerSawDamagedVip, 'avcı VIP\'ye yapılan vuruşlardan can çentiğinin azaldığını gördü');
     ok(H1.tasks.vipHits === 3 || H1.tasks.vip, 'görev listesi VIP 3/3');
     await sleep(300);
-    ok(punchSeenByH2 === 3, `vuruş animasyonu diğer oyunculara da gitti (${punchSeenByH2} yumruk)`);
+    ok(punchSeenByH2 === 0, `VIP vuruşunda dışarıdan belli eden yumruk animasyonu gitmedi (${punchSeenByH2})`);
     ok(H1.tasks.stage === 'done', 'bütün görevler tamam');
     ok(score(H1, H1.nick).score === 18, `VIP puanı +5 → ${score(H1, H1.nick).score}`);
     const vipDead = charPos(H2, vipIdKilled);
@@ -331,9 +329,7 @@ const score = (s, nick) => (s.scores || []).find((p) => p.name === nick);
     // ---------- TUR 2 ve 3: avcı herkesi vurur ----------
     for (let round = 2; round <= 3; round++) {
       await Promise.all(all.map((s) => once(s, 'game:init', 6000)));
-      const playNext = Promise.all(all.map((s) => once(s, 'game:playStart', 6000)));
-      all.filter((s) => s.init.role === 'hider').forEach((s) => s.emit('game:pickSkill', { skillId: s.init.skillOptions[0].id }));
-      await playNext;
+      await Promise.all(all.map((s) => once(s, 'game:playStart', 6000)));
       await sleep(400);
       seeker = all.find((s) => s.init.role === 'seeker');
       hiders = all.filter((s) => s.init.role === 'hider');

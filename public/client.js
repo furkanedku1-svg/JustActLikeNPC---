@@ -46,6 +46,8 @@
     copyFeedback: $('copy-feedback'),
     playerCount: $('player-count'),
     playerList: $('player-list'),
+    playersPrev: $('players-prev'),
+    playersNext: $('players-next'),
     colorOptions: $('color-options'),
     lobbyStatus: $('lobby-status'),
     btnReady: $('btn-ready'),
@@ -91,6 +93,7 @@
       node.hidden = key !== name;
     }
     document.body.classList.toggle('in-game', name === 'game');
+    document.body.classList.toggle('in-lobby', name === 'lobby');
     // Oyun ekranından çıkınca çizim döngüsü durur
     if (name !== 'game') window.GameView.stop();
     if (name === 'lobby' && !hasSeenHelp()) {
@@ -254,36 +257,93 @@
     el.lobbyCode.textContent = room.code;
     el.playerCount.textContent = `${room.players.length}/10`;
 
+    const palette = room.arrowColors || [];
+    const takenByOther = new Set(
+      room.players.filter((p) => p.id !== state.myId && p.color).map((p) => p.color),
+    );
+    const slotCount = Math.max(6, room.players.length);
+
     el.playerList.innerHTML = '';
-    for (const p of room.players) {
+    for (let idx = 0; idx < slotCount; idx++) {
+      const p = room.players[idx];
       const li = document.createElement('li');
+      if (!p) {
+        li.className = 'player-slot empty';
+        el.playerList.append(li);
+        continue;
+      }
+
+      li.className = 'player-slot';
       if (p.id === state.myId) li.classList.add('me');
+      if (p.id === room.leaderId) li.classList.add('is-leader');
+      if (p.ready) li.classList.add('is-ready');
 
-      const name = document.createElement('span');
-      name.className = 'player-name';
-
-      const arrowWrap = document.createElement('span');
-      arrowWrap.className = 'player-arrow';
-      arrowWrap.dataset.color = p.color || '';
-      arrowWrap.append(makeArrowSvg(p.colorHex || '#e74c3c'));
-
-      const nameText = document.createElement('span');
-      nameText.textContent = (p.id === room.leaderId ? '👑 ' : '') + p.name + (p.id === state.myId ? ' (sen)' : '');
-      name.append(arrowWrap, nameText);
-
-      const status = document.createElement('span');
-      status.className = 'player-status';
-      status.textContent = p.ready ? '✅ hazır' : '⏳ bekliyor';
-
-      li.append(name, status);
+      if (p.id === room.leaderId && window.GameIcons) {
+        const crown = document.createElement('span');
+        crown.className = 'slot-crown';
+        crown.append(window.GameIcons.el('crown', 'gi-md'));
+        li.append(crown);
+      }
 
       if (leader && p.id !== state.myId) {
         const kick = document.createElement('button');
-        kick.className = 'btn btn-kick';
-        kick.textContent = 'At';
+        kick.type = 'button';
+        kick.className = 'btn-kick-x';
+        kick.title = `${p.name} adlı oyuncuyu at`;
+        kick.setAttribute('aria-label', `${p.name} adlı oyuncuyu at`);
+        if (window.GameIcons) kick.append(window.GameIcons.el('closeX', 'gi-xs'));
+        else kick.textContent = '×';
         kick.addEventListener('click', () => socket.emit('player:kick', { targetId: p.id }));
         li.append(kick);
       }
+
+      const avatar = document.createElement('div');
+      avatar.className = 'slot-avatar';
+      avatar.dataset.color = p.color || '';
+      if (window.GameIcons) {
+        avatar.innerHTML = window.GameIcons.avatarHtml(p.name, p.colorHex || '#e74c3c');
+      } else {
+        avatar.append(makeArrowSvg(p.colorHex || '#e74c3c'));
+      }
+
+      const readyBadge = document.createElement('span');
+      readyBadge.className = 'slot-ready-badge';
+      if (window.GameIcons) {
+        readyBadge.append(window.GameIcons.el(p.ready ? 'check' : 'wait', 'gi-xs'));
+      }
+      avatar.append(readyBadge);
+
+      const nameText = document.createElement('div');
+      nameText.className = 'slot-name';
+      let suffix = '';
+      if (p.id === room.leaderId && p.id === state.myId) suffix = ' (sen · Lider)';
+      else if (p.id === room.leaderId) suffix = ' (Lider)';
+      else if (p.id === state.myId) suffix = ' (sen)';
+      nameText.textContent = p.name + suffix;
+
+      const dots = document.createElement('div');
+      dots.className = 'slot-dots';
+      const quickPalette = palette.slice(0, 5);
+      for (const c of quickPalette) {
+        const dot = document.createElement(p.id === state.myId ? 'button' : 'span');
+        if (p.id === state.myId) dot.type = 'button';
+        dot.className = 'slot-dot';
+        dot.style.background = c.hex;
+        if (p.color === c.id) dot.classList.add('active');
+        if (p.id === state.myId) {
+          const isTaken = takenByOther.has(c.id);
+          if (isTaken) {
+            dot.classList.add('taken');
+            dot.disabled = true;
+          } else {
+            dot.title = c.label;
+            dot.addEventListener('click', () => selectArrowColor(c.id));
+          }
+        }
+        dots.append(dot);
+      }
+
+      li.append(avatar, nameText, dots);
       el.playerList.append(li);
     }
 
@@ -292,7 +352,13 @@
 
     // Hazır butonu
     const ready = me ? me.ready : false;
-    el.btnReady.textContent = ready ? '❌ Hazır değilim' : '✅ Hazırım';
+    if (window.GameIcons) {
+      el.btnReady.innerHTML = ready
+        ? `${window.GameIcons.html('wait', 'gi-md')} Hazır değilim`
+        : `${window.GameIcons.html('check', 'gi-md')} Hazırım`;
+    } else {
+      el.btnReady.textContent = ready ? 'Hazır değilim' : 'Hazırım';
+    }
     el.btnReady.classList.toggle('btn-ready-on', ready);
 
     // Durum metni
@@ -304,6 +370,13 @@
     } else {
       el.lobbyStatus.textContent = 'Herkes hazır, başlıyor...';
     }
+  }
+
+  function selectArrowColor(colorId) {
+    saveColor(colorId);
+    socket.emit('player:color', { color: colorId }, (res) => {
+      if (res && res.ok) saveColor(res.color);
+    });
   }
 
   // ---------- OK RENGİ SEÇİMİ ----------
@@ -324,6 +397,8 @@
       btn.type = 'button';
       btn.className = 'color-swatch';
       btn.dataset.color = c.id;
+      btn.title = c.label;
+      btn.style.setProperty('--swatch', c.hex);
       const isMine = myColor === c.id;
       const isTaken = takenByOther.has(c.id);
       if (isMine) btn.classList.add('selected');
@@ -331,16 +406,16 @@
         btn.classList.add('taken');
         btn.disabled = true;
       }
+      const chip = document.createElement('span');
+      chip.className = 'color-swatch-chip';
+      chip.style.background = c.hex;
       const lbl = document.createElement('span');
       lbl.className = 'color-swatch-label';
       lbl.textContent = c.label;
-      btn.append(makeArrowSvg(c.hex), lbl);
+      btn.append(chip, lbl);
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
-        saveColor(c.id);
-        socket.emit('player:color', { color: c.id }, (res) => {
-          if (res && res.ok) saveColor(res.color);
-        });
+        selectArrowColor(c.id);
       });
       el.colorOptions.append(btn);
     }
@@ -392,10 +467,11 @@
     }
     if (typeof room.npcEstimate === 'number') {
       el.npcEstimate.innerHTML = '';
-      el.npcEstimate.append('👥 Bu ayarla yaklaşık ');
+      el.npcEstimate.append('Bu ayarla yaklaşık ');
       const b = document.createElement('b');
       b.textContent = `${room.npcEstimate} NPC`;
-      el.npcEstimate.append(b, ' olacak');
+      el.npcEstimate.append(b, ' olacak ');
+      if (window.GameIcons) el.npcEstimate.append(window.GameIcons.el('crowd', 'gi-md'));
     }
   }
 
@@ -415,6 +491,15 @@
   el.roundsPlus.addEventListener('click', () => {
     if (state.room) sendSettings({ rounds: state.room.settings.rounds + 1 });
   });
+
+  if (el.playersPrev && el.playersNext && el.playerList) {
+    el.playersPrev.addEventListener('click', () => {
+      el.playerList.scrollBy({ left: -240, behavior: 'smooth' });
+    });
+    el.playersNext.addEventListener('click', () => {
+      el.playerList.scrollBy({ left: 240, behavior: 'smooth' });
+    });
+  }
 
   el.btnReady.addEventListener('click', () => socket.emit('player:toggleReady'));
   el.btnLeave.addEventListener('click', () => socket.emit('room:leave'));
@@ -524,7 +609,17 @@
   });
 
   // ---------- BAŞLANGIÇ ----------
+  function hydrateStaticIcons() {
+    if (!window.GameIcons) return;
+    document.querySelectorAll('[data-icon]').forEach((node) => {
+      const name = node.getAttribute('data-icon');
+      const sz = node.getAttribute('data-size') || 'sm';
+      node.innerHTML = window.GameIcons.html(name, `gi-${sz}`);
+    });
+  }
+
   function init() {
+    hydrateStaticIcons();
     if (window.SoundFX) window.SoundFX.init(el.btnSound);
     window.GameView.init(socket);
     const params = new URLSearchParams(location.search);

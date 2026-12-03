@@ -33,7 +33,7 @@ const once = (s, ev, ms = 4000) => new Promise((res, rej) => {
 
 async function main() {
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), SKILL_PICK_TIME: '1' },
+    env: { ...process.env, PORT: String(PORT), ROUND_INTRO_TIME: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverErr = '';

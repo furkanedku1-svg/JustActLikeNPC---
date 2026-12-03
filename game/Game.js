@@ -61,35 +61,38 @@ const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)
 
 function skillOptionsFor(role, cfg, cullUnlockLeft = cfg.CULL_UNLOCK_LEFT) {
   if (role === 'seeker') {
+    const pct = Math.round(cfg.CULL_RATIO * 100);
     return [
       {
         id: 'cull',
         key: 'Q',
         icon: '🧹',
         name: 'Kalabalığı Azalt',
-        desc: `Hayatta olan NPC'lerin %${Math.round(cfg.CULL_RATIO * 100)}'sini haritadan siler. (Turda ${cfg.CULL_USES} hak, son ${fmtClock(cullUnlockLeft)}'da açılır)`,
+        desc: `Hayatta olan NPC'lerin %${pct}'ini haritadan siler. (Turda ${cfg.CULL_USES} hak, son ${fmtClock(cullUnlockLeft)}'da açılır)`,
       },
       {
         id: 'radar',
-        key: 'R',
+        key: 'E',
         icon: '📡',
         name: 'Radar Bombası',
-        desc: `Tıklanan yere ${cfg.RADAR_FALL_TIME} sn'de düşer; ${cfg.RADAR_RADIUS} br içindeki gerçek oyuncu sayısını ${cfg.RADAR_SHOW_TIME} sn gösterir. (${cfg.RADAR_COOLDOWN} sn'de bir dolar)`,
+        desc: `Tıklanan yere ${cfg.RADAR_FALL_TIME} sn'de düşer; ${cfg.RADAR_RADIUS} br içindeki gerçek oyuncu sayısını ${cfg.RADAR_SHOW_TIME} sn gösterir. (${cfg.RADAR_COOLDOWN} sn bekleme, sınırsız)`,
       },
     ];
   }
   return [
     {
       id: 'disguise',
+      key: 'Q',
       icon: '👕',
       name: 'Kıyafet Değiştirme',
-      desc: `Anında farklı kıyafet rengi ve şapkaya geçer. (Turda ${cfg.DISGUISE_USES} hak)`,
+      desc: `Anında farklı kıyafet rengi ve şapkaya geçer. (Turda ${cfg.DISGUISE_USES} hak, ${cfg.DISGUISE_COOLDOWN} sn bekleme)`,
     },
     {
       id: 'smoke',
+      key: 'E',
       icon: '🌫️',
       name: 'Sis Bombası',
-      desc: `Bulunduğun yere ${cfg.SMOKE_DURATION} sn süren ${cfg.SMOKE_RADIUS} birimlik sis bırakır. (Hak sınırı yok, ${cfg.SMOKE_COOLDOWN} sn'de bir yeniden dolar)`,
+      desc: `Bulunduğun yere ${cfg.SMOKE_DURATION} sn süren ${cfg.SMOKE_RADIUS} birimlik sis bırakır. (${cfg.SMOKE_COOLDOWN} sn bekleme, sınırsız)`,
     },
   ];
 }
@@ -127,10 +130,10 @@ class Game {
     this.seekerId = seekerId;
     this.gunLockedUntil = 0;
 
-    // Yetenek seçimi ve aktif yetenek durumları
-    this.phase = 'pick';          // 'pick' | 'play'
-    this.pickEndsAt = 0;
-    this.skills = new Map();      // socketId -> { id, usesLeft }
+    // Tur başı kısa bilgi kartı ve aktif yetenek durumları (seçim yok: herkes Q ve E ile başlar)
+    this.phase = 'intro';         // 'intro' | 'play'
+    this.introEndsAt = 0;
+    this.skills = new Map();      // socketId -> rolüne göre Q ve E yetenek durumları
     this.smokes = [];             // { id, x, y, r, expiresAt, totalMs }
     this.radars = [];             // { id, x, y, r, thrownAt, landAt, expiresAt, landed, count }
     this.radarReadyAt = 0;        // Avcının Radar Bombası yeniden dolma zamanı
@@ -242,18 +245,22 @@ class Game {
     this.setupDiamonds(hiderIds.length);
     for (const sid of hiderIds) this.assignVip(sid);
 
-    // Yetenek kayıtları: avcı tek yetenekle başlar, saklananlar seçim yapar
+    // Yetenek kayıtları: seçim yok, herkes Q ve E yetenekleriyle başlar
     for (const [sid, info] of this.players) {
       if (info.role === 'seeker') {
-        this.skills.set(sid, { id: 'cull', usesLeft: cfg.CULL_USES });
+        this.skills.set(sid, { cull: { usesLeft: cfg.CULL_USES } });
       } else {
-        this.skills.set(sid, { id: null, usesLeft: 0, readyAt: 0 });
+        this.skills.set(sid, {
+          disguise: { usesLeft: cfg.DISGUISE_USES, readyAt: 0 },
+          smoke: { readyAt: 0 },
+        });
       }
     }
 
     const now = Date.now();
-    this.phase = 'pick';
-    this.pickEndsAt = now + cfg.SKILL_PICK_TIME * 1000;
+    const introTime = cfg.ROUND_INTRO_TIME || cfg.SKILL_PICK_TIME || 3;
+    this.phase = 'intro';
+    this.introEndsAt = now + introTime * 1000;
     this.startedAt = now;
     this.endsAt = 0;
 
@@ -261,7 +268,15 @@ class Game {
     const appearances = list.map((c) => [c.id, c.look.outfit, c.look.hat, c.look.skin]);
     const hiderArrows = this.hiderArrowsPayload();
     for (const [sid, info] of this.players) {
-      const sk = this.skills.get(sid);
+      const assignedSkills = info.role === 'seeker'
+        ? [
+            { skillId: 'cull', key: 'Q', usesLeft: cfg.CULL_USES, cooldownMs: 0, cooldownTotalMs: 0 },
+            { skillId: 'radar', key: 'E', usesLeft: null, cooldownMs: 0, cooldownTotalMs: cfg.RADAR_COOLDOWN * 1000 },
+          ]
+        : [
+            { skillId: 'disguise', key: 'Q', usesLeft: cfg.DISGUISE_USES, cooldownMs: 0, cooldownTotalMs: cfg.DISGUISE_COOLDOWN * 1000 },
+            { skillId: 'smoke', key: 'E', usesLeft: null, cooldownMs: 0, cooldownTotalMs: cfg.SMOKE_COOLDOWN * 1000 },
+          ];
       const initPayload = {
         map: this.map,
         role: info.role,
@@ -291,15 +306,9 @@ class Game {
           bobAmp: cfg.ARROW_BOB_AMP || 2.5,
         },
         phase: this.phase,
-        pickTime: cfg.SKILL_PICK_TIME,
+        introTime,
         skillOptions: skillOptionsFor(info.role, cfg, this.cullUnlockLeft),
-        assignedSkill: sk && sk.id ? { skillId: sk.id, usesLeft: sk.usesLeft } : null,
-        assignedSkills: info.role === 'seeker'
-          ? [
-              { skillId: 'cull', usesLeft: cfg.CULL_USES },
-              { skillId: 'radar', usesLeft: null, cooldownMs: 0, cooldownTotalMs: cfg.RADAR_COOLDOWN * 1000 },
-            ]
-          : null,
+        assignedSkills,
         skillsCfg: {
           cullRatio: cfg.CULL_RATIO,
           cullUses: cfg.CULL_USES,
@@ -313,6 +322,8 @@ class Game {
           smokeDuration: cfg.SMOKE_DURATION,
           smokeCooldown: cfg.SMOKE_COOLDOWN,
           disguiseUses: cfg.DISGUISE_USES,
+          disguiseCooldown: cfg.DISGUISE_COOLDOWN,
+          disguiseRingMs: cfg.DISGUISE_RING_MS || 1000,
         },
         points: {
           diamond: cfg.DIAMOND_POINTS, statue: cfg.STATUE_POINTS, vip: cfg.VIP_POINTS,
@@ -658,12 +669,6 @@ class Game {
     task.lastHitAt = now;
     task.vipHits++;
     c.angle = Math.atan2(t.y - c.y, t.x - c.x);
-
-    // Yumruk (vuran) ve sarsılma (VIP) animasyonu herkese gider; avcıya sadece görebildiği kısım
-    const ang = r2(c.angle);
-    this.io.to(this.room.code).except(this.seekerId).emit('game:punch', { a: c.id, v: t.id, ang });
-    const seeA = this.isVisibleToSeeker(c, now), seeV = this.isVisibleToSeeker(t, now);
-    if (seeA || seeV) this.io.to(this.seekerId).emit('game:punch', { a: seeA ? c.id : null, v: seeV ? t.id : null, ang });
 
     if (task.vipHits >= cfg.VIP_HITS) {
       task.vip = true;      // killChar'dan önce: aynı hedef için yeniden atama yapılmasın
@@ -1156,8 +1161,8 @@ class Game {
     const dt = Math.min(0.1, (now - this.lastTick) / 1000);
     this.lastTick = now;
 
-    // Yetenek seçimi süresi dolunca seçmeyenlere rastgele atanır ve tur başlar
-    if (this.phase === 'pick' && now >= this.pickEndsAt) {
+    // Tur başı kısa bilgi kartı süresi (3 sn) dolunca tur başlar
+    if (this.phase === 'intro' && now >= this.introEndsAt) {
       this.beginPlayPhase();
     }
 
@@ -1322,10 +1327,10 @@ class Game {
       }
     }
 
-    const left = this.phase === 'pick'
+    const left = this.phase === 'intro'
       ? this.roundTime
       : Math.max(0, Math.ceil((this.endsAt - now) / 1000));
-    const pickLeft = this.phase === 'pick' ? Math.max(0, Math.ceil((this.pickEndsAt - now) / 1000)) : 0;
+    const introLeft = this.phase === 'intro' ? Math.max(0, Math.ceil((this.introEndsAt - now) / 1000)) : 0;
 
     const smokes = this.smokes.length
       ? this.smokes.map((s) => [s.id, s.x, s.y, Math.max(0, s.expiresAt - now), s.totalMs])
@@ -1367,7 +1372,7 @@ class Game {
     }
 
     const common = { left, phase: this.phase }; // (istemcinin kullanmadığı zaman damgası gönderilmez)
-    if (this.phase === 'pick') common.pickLeft = pickLeft;
+    if (this.phase === 'intro') common.introLeft = introLeft;
     if (smokes) common.sm = smokes;
 
     const code = this.room.code;
@@ -1387,69 +1392,11 @@ class Game {
   }
 
   // ======================================================
-  //  YETENEKLER
+  //  YETENEKLER (seçim yok: herkes Q ve E ile oynar)
   // ======================================================
-  handlePickSkill(socketId, skillId) {
-    if (this.ended || this.phase !== 'pick') return;
-    const info = this.players.get(socketId);
-    const sk = this.skills.get(socketId);
-    if (!info || info.role === 'seeker' || !sk || sk.id) return;
-    const opts = skillOptionsFor(info.role, this.cfg, this.cullUnlockLeft);
-    if (!opts.some((o) => o.id === skillId)) return;
-    this.assignSkill(socketId, skillId);
-    this.checkPickComplete();
-  }
-
-  assignSkill(sid, skillId) {
-    const sk = this.skills.get(sid);
-    if (!sk) return;
-    const cfg = this.cfg;
-    sk.id = skillId;
-    // Sis bombasının hak sınırı yok (usesLeft: null); her atıştan sonra 15 sn yeniden dolar
-    sk.usesLeft = skillId === 'disguise'
-      ? cfg.DISGUISE_USES
-      : skillId === 'smoke'
-        ? null
-        : cfg.CULL_USES;
-    sk.readyAt = 0;
-    // Seçilen yetenek sadece sahibine gider; kimse başkasının yeteneğini görmez
-    this.io.to(sid).emit('game:skillPicked', {
-      skillId: sk.id,
-      usesLeft: sk.usesLeft,
-    });
-  }
-
-  skillStatePayload(sk, now = Date.now()) {
-    const out = { skillId: sk.id, usesLeft: sk.usesLeft };
-    if (sk.id === 'smoke') {
-      out.cooldownMs = Math.max(0, (sk.readyAt || 0) - now);
-      out.cooldownTotalMs = this.cfg.SMOKE_COOLDOWN * 1000;
-    }
-    return out;
-  }
-
-  checkPickComplete() {
-    if (this.phase !== 'pick' || this.ended) return;
-    const allPicked = [...this.players.entries()]
-      .filter(([, info]) => info.role === 'hider')
-      .every(([sid]) => {
-        const sk = this.skills.get(sid);
-        return sk && sk.id;
-      });
-    if (allPicked) this.beginPlayPhase();
-  }
-
   beginPlayPhase() {
-    if (this.phase !== 'pick' || this.ended) return;
+    if (this.phase !== 'intro' || this.ended) return;
     const now = Date.now();
-    for (const [sid, info] of this.players) {
-      if (info.role !== 'hider') continue;
-      const sk = this.skills.get(sid);
-      if (sk && !sk.id) {
-        const opts = skillOptionsFor(info.role, this.cfg, this.cullUnlockLeft);
-        this.assignSkill(sid, pick(opts).id);
-      }
-    }
     this.phase = 'play';
     this.startedAt = now;
     this.endsAt = now + this.roundTime * 1000;
@@ -1460,7 +1407,7 @@ class Game {
     if (this.ended || this.phase !== 'play') return;
     const info = this.players.get(socketId);
     const sk = this.skills.get(socketId);
-    if (!info || !info.alive || !sk || !sk.id) return;
+    if (!info || !info.alive || !sk) return;
 
     const cfg = this.cfg;
     const now = Date.now();
@@ -1496,11 +1443,11 @@ class Game {
         return;
       }
 
-      if (sk.id !== 'cull' || sk.usesLeft <= 0) return;
+      if (!sk.cull || sk.cull.usesLeft <= 0) return;
       const leftSec = Math.max(0, Math.ceil((this.endsAt - now) / 1000));
       if (leftSec > this.cullUnlockLeft) return;
 
-      sk.usesLeft--;
+      sk.cull.usesLeft--;
       const aliveNpcs = this.chars.filter((c) => !c.dead && !c.ownerId);
       const count = Math.floor(aliveNpcs.length * cfg.CULL_RATIO);
       const victims = shuffle([...aliveNpcs]).slice(0, count);
@@ -1537,33 +1484,47 @@ class Game {
         }
       }
 
+      const pct = Math.round(cfg.CULL_RATIO * 100);
       this.io.to(this.room.code).except(this.seekerId).emit('game:puffs', allPuffs);
       this.io.to(this.seekerId).emit('game:puffs', seekerPuffs);
-      this.notify('warn', "🧹 Avcı kalabalığı azalttı! NPC'lerin %20'si gitti");
+      this.notify('warn', `🧹 Avcı kalabalığı azalttı! NPC'lerin %${pct}'i gitti`);
       this.io.to(socketId).emit('game:skillState', {
-        skillId: sk.id,
-        usesLeft: sk.usesLeft,
+        skillId: 'cull',
+        usesLeft: sk.cull.usesLeft,
       });
       return;
     }
 
-    // Saklanan yetenekleri
+    // Saklanan yetenekleri: Q (disguise) ve E (smoke)
     const c = this.charById.get(info.charId);
     if (!c || c.dead) return;
+    const skillId = payload && payload.skillId;
 
-    if (sk.id === 'disguise') {
-      if (sk.usesLeft <= 0) return;
-      sk.usesLeft--;
+    if (skillId === 'disguise') {
+      const ds = sk.disguise;
+      if (!ds || ds.usesLeft <= 0) return;
+      if (now < (ds.readyAt || 0)) return;
+      ds.usesLeft--;
+      const cdMs = (cfg.DISGUISE_COOLDOWN || 5) * 1000;
+      ds.readyAt = ds.usesLeft > 0 ? now + cdMs : 0;
       this.changeLook(c, now);
       this.io.to(socketId).emit('game:skillState', {
-        skillId: sk.id,
-        usesLeft: sk.usesLeft,
+        skillId: 'disguise',
+        usesLeft: ds.usesLeft,
+        cooldownMs: ds.usesLeft > 0 ? cdMs : 0,
+        cooldownTotalMs: cdMs,
+      });
+      this.io.to(socketId).emit('game:disguiseFx', {
+        charId: c.id,
+        durationMs: cfg.DISGUISE_RING_MS || 1000,
       });
       this.io.to(socketId).emit('game:sfx', { name: 'notify' });
-    } else if (sk.id === 'smoke') {
+    } else if (skillId === 'smoke') {
+      const smk = sk.smoke;
       // Bekleme süresi sis atıldığı anda başlar (sis kaybolduktan sonra değil)
-      if (now < (sk.readyAt || 0)) return;
-      sk.readyAt = now + cfg.SMOKE_COOLDOWN * 1000;
+      if (!smk || now < (smk.readyAt || 0)) return;
+      const cdMs = cfg.SMOKE_COOLDOWN * 1000;
+      smk.readyAt = now + cdMs;
       const durMs = cfg.SMOKE_DURATION * 1000;
       const sm = {
         id: this.nextFxId++,
@@ -1575,7 +1536,12 @@ class Game {
       };
       this.smokes.push(sm);
       this.io.to(this.room.code).emit('game:sfx', { name: 'smoke' });
-      this.io.to(socketId).emit('game:skillState', this.skillStatePayload(sk, now));
+      this.io.to(socketId).emit('game:skillState', {
+        skillId: 'smoke',
+        usesLeft: null,
+        cooldownMs: cdMs,
+        cooldownTotalMs: cdMs,
+      });
     }
   }
 
@@ -1721,7 +1687,6 @@ class Game {
     this.broadcastScores();
     this.checkAllCaught();
     this.checkAllTasksDone();
-    this.checkPickComplete();
   }
 
   aliveHiders() {

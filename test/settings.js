@@ -34,7 +34,7 @@ function mk(name) {
 
 (async () => {
   // Ortam değişkeniyle tur süresi geçersiz kılınmaz: süre lobi ayarından gelir
-  const env = { ...process.env, PORT: String(PORT), ROUND_END_MS: '1200', FINAL_MS: '1200', SKILL_PICK_TIME: '2' };
+  const env = { ...process.env, PORT: String(PORT), ROUND_END_MS: '1200', FINAL_MS: '1200', ROUND_INTRO_TIME: '2' };
   delete env.ROUND_TIME;
   const server = spawn(process.execPath, [path.join(PROJECT, 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let serverErr = '';

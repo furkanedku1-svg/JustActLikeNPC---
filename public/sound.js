@@ -169,7 +169,11 @@ window.SoundFX = (() => {
 
   function updateButton() {
     if (!btn) return;
-    btn.textContent = muted ? '🔇' : '🔊';
+    if (window.GameIcons) {
+      btn.innerHTML = window.GameIcons.html(muted ? 'soundOff' : 'soundOn', 'gi-md');
+    } else {
+      btn.textContent = muted ? '🔇' : '🔊';
+    }
     btn.title = muted ? 'Sesi aç' : 'Sesi kapat';
     btn.setAttribute('aria-label', btn.title);
     btn.classList.toggle('muted', muted);

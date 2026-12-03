@@ -35,7 +35,7 @@ function mk(name) {
   s.looks = [];
   s.stateLooks = [];
   s.sfx = [];
-  s.picked = [];
+  s.disguiseFx = [];
   s.skillState = null;
   s.puffs = [];
   s.tasks = null;
@@ -48,7 +48,7 @@ function mk(name) {
     s.init = d;
     s.state = null;
     s.stateLooks = [];
-    s.picked = [];
+    s.disguiseFx = [];
     s.skillState = null;
     s.puffs = [];
     s.tasks = d.tasks || null;
@@ -61,7 +61,7 @@ function mk(name) {
   s.on('game:notify', (d) => s.notes.push(d));
   s.on('game:look', (d) => s.looks.push(d));
   s.on('game:sfx', (d) => s.sfx.push(d.name));
-  s.on('game:skillPicked', (d) => s.picked.push(d));
+  s.on('game:disguiseFx', (d) => s.disguiseFx.push(d));
   s.skillStates = [];
   s.on('game:skillState', (d) => { s.skillState = d; s.skillStates.push({ t: Date.now(), d }); });
   s.on('game:puffs', (list) => { s.puffs.push(...list); });
@@ -132,7 +132,7 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       ROUND_TIME: String(TEST_ROUND_TIME),
       ROUND_END_MS: '800',
       FINAL_MS: '800',
-      SKILL_PICK_TIME: '2',
+      ROUND_INTRO_TIME: '2',
       CULL_UNLOCK_LEFT: '90',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -186,14 +186,20 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       'Her saklanan hem kendi okunu hem diğer saklananların okunu kendi renklerinde görür (isim bilgisi yok)',
     );
     ok(
-      seeker.init.phase === 'pick'
-      && seeker.init.assignedSkill && seeker.init.assignedSkill.skillId === 'cull'
-      && seeker.init.skillOptions.map((o) => o.id).join(',') === 'cull,radar',
-      'Avcı seçim yapmaz; Kalabalığı Azalt (Q) ve Radar Bombası (R) her zaman avcıdadır',
+      seeker.init.phase === 'intro'
+      && seeker.init.introTime === 2
+      && seeker.init.skillOptions.map((o) => `${o.id}:${o.key}`).join(',') === 'cull:Q,radar:E'
+      && Array.isArray(seeker.init.assignedSkills) && seeker.init.assignedSkills.length === 2,
+      'Yetenek seçimi yok; avcı Q (Kalabalığı Azalt) ve E (Radar Bombası) ile başlar',
     );
     ok(
-      hiders.every((h) => h.init.skillOptions.map((o) => o.id).join(',') === 'disguise,smoke'),
-      'Saklananlar Kıyafet Değiştirme ve Sis Bombası seçeneklerini görür',
+      hiders.every((h) => h.init.phase === 'intro'
+        && h.init.skillOptions.map((o) => `${o.id}:${o.key}`).join(',') === 'disguise:Q,smoke:E'
+        && Array.isArray(h.init.assignedSkills) && h.init.assignedSkills.length === 2
+        && h.init.assignedSkills[0].usesLeft === 3
+        && h.init.skillsCfg.disguiseCooldown === 5
+        && h.init.skillsCfg.disguiseRingMs === 1000),
+      'Saklananlarda seçim yok; Q (Kıyafet: 3 hak, 5 sn bekleme) ve E (Sis: sınırsız, 15 sn bekleme) her zaman açık',
     );
     ok(
       hiders[0].init.myDiamondIds === undefined && hiders[0].diamonds.length === 12,
@@ -206,7 +212,7 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       'Ortada fıskiye ve tamamı açık alanda 6 küçük sabit heykel var',
     );
 
-    // Seçim sırasında oyuncular hareket edemez, NPC'ler yürür
+    // Tur başı kısa bilgi kartı sırasında oyuncular hareket edemez, NPC'ler yürür, sonra otomatik başlar
     const pBefore = posOf(hiders[0], hiders[0].init.youCharId);
     const snapBefore = hiders[0].state.c.map((e) => [e[0], e[1], e[2]]);
     hiders[0].emit('game:input', { r: true });
@@ -218,16 +224,11 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       const cur = posOf(hiders[0], id);
       return cur && Math.hypot(cur.x - x, cur.y - y) > 5;
     });
-    ok(Math.hypot(pAfter.x - pBefore.x, pAfter.y - pBefore.y) < 1, 'Yetenek seçimi sırasında oyuncu hareket edemez');
-    ok(npcMoved, 'Yetenek seçimi sırasında NPC\'ler arka planda dolaşmaya devam eder');
+    ok(Math.hypot(pAfter.x - pBefore.x, pAfter.y - pBefore.y) < 1, 'Tur başı bilgi kartı sırasında oyuncu hareket edemez');
+    ok(npcMoved, 'Tur başı bilgi kartı sırasında NPC\'ler arka planda dolaşmaya devam eder');
 
-    // Avcının game:pickSkill denemesi yoksayılır; sadece 1 saklanan seçer, diğerine otomatik verilir
-    seeker.emit('game:pickSkill', { skillId: 'disguise' });
-    hiders[0].emit('game:pickSkill', { skillId: 'disguise' });
-    await once(hiders[0], 'game:skillPicked', 2500);
-    ok(seeker.picked.length === 0 && hiders[1].picked.length === 0, 'Seçimler kimseye sızdırılmaz ve avcı pickSkill kullanamaz');
     await Promise.all(all.map((s) => once(s, 'game:playStart', 4500)));
-    ok(hiders[1].picked.length === 1 && ['disguise', 'smoke'].includes(hiders[1].picked[0].skillId), 'Süre dolunca seçmeyen saklanana rastgele yetenek verildi');
+    ok(true, 'Kısa bilgi kartı süresi bitince seçim olmadan tur otomatik başladı');
 
     // Kalabalığı Azalt: min(1:30, tur süresinin yarısı) kala açılır
     ok(seeker.init.skillsCfg.cullUnlockLeft === TEST_CULL_LEFT, `Avcı yeteneği ${TEST_ROUND_TIME} sn'lik turda ${TEST_CULL_LEFT} sn kala açılacak (min(90, süre/2))`);
@@ -247,8 +248,9 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
     ok(await walkTo(H_ROOF, { x: nearRoof.x + 35, y: nearRoof.y + nearRoof.h / 2 }, 25, 35000), 'Saklanan çatı altına girdi');
     await sleep(200);
 
-    const pingAck = await new Promise((r) => seeker.emit('game:ping', (ack) => r(ack)));
-    ok(pingAck === true, 'F3 performans göstergesi için game:ping sunucu yanıtı çalışıyor');
+    const pingT0 = Date.now();
+    const pingAck = await new Promise((r) => seeker.emit('game:ping', pingT0, (ack) => r(ack)));
+    ok(pingAck === pingT0, 'F3 performans göstergesi için game:ping sunucu yanıtı çalışıyor');
 
     seeker.emit('game:mouse', null);
     await sleep(150);
@@ -356,25 +358,25 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       (e) => e[0] !== hiders[0].init.youCharId && e[0] !== hiders[1].init.youCharId && !(e[4] & 2),
     ).length;
     const aliveNpcsBefore = countAliveNpcs(H_OTHER);
-    const expectedCull = Math.floor(aliveNpcsBefore * 0.2);
+    const expectedCull = Math.floor(aliveNpcsBefore * 0.25);
 
     seeker.puffs.length = 0;
     all.forEach((s) => { s.notes.length = 0; });
     seeker.emit('game:mouse', null);
     await sleep(120);
 
-    seeker.emit('game:useSkill');
+    seeker.emit('game:useSkill', { skillId: 'cull' });
     await sleep(300);
     const aliveNpcsAfter = countAliveNpcs(H_OTHER);
     const deadCountAfterCull = H_OTHER.state.c.filter((e) => e[4] & 2).length;
     ok(
       aliveNpcsAfter === aliveNpcsBefore - expectedCull && expectedCull > 0,
-      `Kalabalığı Azalt tam %20 NPC sildi (${aliveNpcsBefore} -> ${aliveNpcsAfter}, silinen: ${expectedCull})`,
+      `Kalabalığı Azalt tam %25 NPC sildi (${aliveNpcsBefore} -> ${aliveNpcsAfter}, silinen: ${expectedCull})`,
     );
     ok(deadCountAfterCull === 0, 'Silinen NPC\'ler ceset bırakmadı');
     ok(!!posOf(H_ROOF, H_ROOF.init.youCharId) && !!posOf(H_OTHER, H_OTHER.init.youCharId), 'Gerçek oyuncular asla silinmedi');
     ok(seeker.skillState && seeker.skillState.usesLeft === 0, 'Kalabalığı Azalt 1 kullanım hakkı bitti');
-    ok(H_OTHER.notes.some((n) => n.text.includes('NPC\'lerin %20\'si gitti')), 'Herkese Kalabalığı Azalt bildirimi gitti');
+    ok(H_OTHER.notes.some((n) => n.text.includes('NPC\'lerin %25\'i gitti')), 'Herkese Kalabalığı Azalt (%25) bildirimi gitti');
     ok(seeker.puffs.every((p) => !underRoof(p.x, p.y)), `Avcının puf efektleri çatı altını sızdırmadı (${seeker.puffs.length} görünür puf)`);
 
     // 2. kez basınca çalışmaz
@@ -416,17 +418,14 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
     }
     await round1End;
 
-    // ---------- TUR 2: Paylaşımlı elmas (10 sn yenilenme), kıyafet, sis + çatı peek bloklama ----------
+    // ---------- TUR 2: Paylaşımlı elmas (10 sn yenilenme), kıyafet (3 hak + 5 sn bekleme + 1 sn halka), sis + çatı peek bloklama ----------
     await Promise.all(all.map((s) => once(s, 'game:init', 8000)));
     seeker = all.find((s) => s.init.role === 'seeker');
     hiders = all.filter((s) => s.init.role === 'hider');
     const H_DIS = hiders[0];
     const H_SMOKE = hiders[1];
 
-    const play2 = Promise.all(all.map((s) => once(s, 'game:playStart', 4500)));
-    H_DIS.emit('game:pickSkill', { skillId: 'disguise' });
-    H_SMOKE.emit('game:pickSkill', { skillId: 'smoke' });
-    await play2;
+    await Promise.all(all.map((s) => once(s, 'game:playStart', 4500)));
     await sleep(250);
 
     // 1) Paylaşımlı herhangi bir açık elması H_DIS toplar -> -1 olur, sonra ~10 sn içinde yenilenir
@@ -439,7 +438,7 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       ok(gotDiamond && H_DIS.diamonds.length === 11 && H_DIS.tasks && H_DIS.tasks.diamonds === 1, `Elmas toplanınca sayı azaldı (${H_DIS.diamonds.length}) ve görev ilerledi`);
     }
 
-    // 2) H_DIS çatı altında kıyafet değiştirme (2 hak + avcıya sızmaz)
+    // 2) H_DIS çatı altında kıyafet değiştirme: 3 hak, her kullanımdan sonra 5 sn bekleme, 4. deneme reddedilir, 1 sn halka sadece kendine gider
     const dis0 = posOf(H_DIS, H_DIS.init.youCharId);
     const roofDis = [...map.roofs].sort(
       (a, b) => Math.hypot(a.x + a.w / 2 - dis0.x, a.y + a.h / 2 - dis0.y) - Math.hypot(b.x + b.w / 2 - dis0.x, b.y + b.h / 2 - dis0.y),
@@ -449,17 +448,55 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
 
     const oldLook = H_DIS.init.appearances.find((a) => a[0] === H_DIS.init.youCharId);
     seeker.looks.length = 0;
-    H_DIS.emit('game:useSkill');
+    all.forEach((s) => { s.disguiseFx.length = 0; });
+    H_DIS.emit('game:useSkill', { skillId: 'disguise' });
+    const tDis1 = Date.now();
     const look1 = await once(H_DIS, 'game:look', 3000, (l) => l[0] === H_DIS.init.youCharId);
+    const disSt1 = await once(H_DIS, 'game:skillState', 1000, (d) => d.skillId === 'disguise').catch(() => H_DIS.skillState);
+    await sleep(120);
     ok(look1[1] !== oldLook[1] && look1[2] !== oldLook[2], 'Kıyafet değiştirme farklı kıyafet ve şapkaya geçti');
     ok(seeker.looks.every((l) => l[0] !== H_DIS.init.youCharId), 'Çatı altında kıyafet değiştirince avcıya sızıntı gitmedi');
+    ok(
+      H_DIS.disguiseFx.length === 1 && H_DIS.disguiseFx[0].durationMs === 1000
+      && H_SMOKE.disguiseFx.length === 0 && seeker.disguiseFx.length === 0,
+      '1 sn parlak kıyafet değiştirme halkası sadece kullanan oyuncunun ekranına gitti',
+    );
+    ok(
+      disSt1 && disSt1.usesLeft === 2 && disSt1.cooldownTotalMs === 5000 && disSt1.cooldownMs > 4500,
+      `1. kıyafet değişimi: 2 hak kaldı ve 5 sn bekleme başladı (${disSt1 && disSt1.cooldownMs} ms)`,
+    );
 
-    H_DIS.emit('game:useSkill');
+    // 5 sn dolmadan tekrar kıyafet değiştirilemez
+    const disStatesBeforeBlocked = H_DIS.skillStates.length;
+    H_DIS.emit('game:useSkill', { skillId: 'disguise' });
+    await sleep(250);
+    ok(H_DIS.skillStates.length === disStatesBeforeBlocked, '5 sn bekleme dolmadan 2. kıyafet değiştirme engellendi');
+
+    // 5 sn bekle -> 2. kullanım
+    const waitDis2 = Math.max(0, tDis1 + 5150 - Date.now());
+    if (waitDis2 > 0) await sleep(waitDis2);
+    H_DIS.emit('game:useSkill', { skillId: 'disguise' });
+    const tDis2 = Date.now();
     await once(H_DIS, 'game:look', 3000, (l) => l[0] === H_DIS.init.youCharId);
-    await sleep(150);
-    ok(H_DIS.skillState && H_DIS.skillState.usesLeft === 0, 'Kıyafet değiştirme turda 2 hak sonunda bitti');
+    await sleep(120);
+    ok(H_DIS.skillState && H_DIS.skillState.skillId === 'disguise' && H_DIS.skillState.usesLeft === 1, '5 sn sonra 2. kıyafet değiştirme başarılı (1 hak kaldı)');
 
-    // 3) H_SMOKE çatı altına girip sis atar -> avcının 80 birimlik peek penceresi bile sis içini göremez!
+    // 5 sn bekle -> 3. kullanım (son hak)
+    const waitDis3 = Math.max(0, tDis2 + 5150 - Date.now());
+    if (waitDis3 > 0) await sleep(waitDis3);
+    H_DIS.emit('game:useSkill', { skillId: 'disguise' });
+    await once(H_DIS, 'game:look', 3000, (l) => l[0] === H_DIS.init.youCharId);
+    await sleep(120);
+    ok(H_DIS.skillState && H_DIS.skillState.skillId === 'disguise' && H_DIS.skillState.usesLeft === 0, '3. kıyafet değiştirme başarılı (0 hak kaldı)');
+
+    // 4. deneme: hak bitti, çalışmaz
+    const disStatesAtZero = H_DIS.skillStates.length;
+    H_DIS.emit('game:useSkill', { skillId: 'disguise' });
+    await sleep(250);
+    ok(H_DIS.skillStates.length === disStatesAtZero, '4. kıyafet değiştirme denemesi hak bittiği için reddedildi');
+
+    // 3) H_SMOKE çatı altına girip sis atar (E) -> avcının 80 birimlik peek penceresi bile sis içini göremez!
+    // Ayrıca aynı oyuncu hem Q (kıyafet) hem E (sis) kullanabilir!
     const sm0 = posOf(H_SMOKE, H_SMOKE.init.youCharId);
     const roofSmoke = [...map.roofs].sort(
       (a, b) => Math.hypot(a.x + a.w / 2 - sm0.x, a.y + a.h / 2 - sm0.y) - Math.hypot(b.x + b.w / 2 - sm0.x, b.y + b.h / 2 - sm0.y),
@@ -467,14 +504,19 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
     ok(await walkTo(H_SMOKE, { x: roofSmoke.x + roofSmoke.w / 2, y: roofSmoke.y + roofSmoke.h / 2 }, 35, 35000), 'Sisçi çatı altına yürüdü');
     const smPos = posOf(H_SMOKE, H_SMOKE.init.youCharId);
 
+    // Aynı saklanan hem Q kıyafet hem E sis kullanabilir
+    H_SMOKE.emit('game:useSkill', { skillId: 'disguise' });
+    await once(H_SMOKE, 'game:look', 2500, (l) => l[0] === H_SMOKE.init.youCharId);
+    ok(true, 'Aynı saklanan aynı turda hem Q (Kıyafet) hem E (Sis) kullanabiliyor');
+
     seeker.emit('game:mouse', { x: smPos.x, y: smPos.y });
     await sleep(180);
     ok(!!posOf(seeker, H_SMOKE.init.youCharId), 'Sis atmadan önce çatı penceresinden saklanan görünüyor');
 
     const smokeStates0 = H_SMOKE.skillStates.length;
-    H_SMOKE.emit('game:useSkill');
+    H_SMOKE.emit('game:useSkill', { skillId: 'smoke' });
     const tThrow = Date.now();
-    const st1 = await once(H_SMOKE, 'game:skillState', 2000);
+    const st1 = await once(H_SMOKE, 'game:skillState', 2000, (d) => d.skillId === 'smoke');
     ok(st1.usesLeft === null && st1.cooldownTotalMs === 15000 && st1.cooldownMs > 14500 && st1.cooldownMs <= 15000,
       `Sis atılınca 15 sn bekleme başladı, hak sınırı yok (cooldown ${st1.cooldownMs} ms)`);
     await sleep(250);
@@ -486,7 +528,7 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
     ok(smokeTotal === 10000, `Sis süresi 10 sn (${smokeTotal} ms)`);
 
     // Bekleme sırasında tekrar atılamaz
-    H_SMOKE.emit('game:useSkill');
+    H_SMOKE.emit('game:useSkill', { skillId: 'smoke' });
     await sleep(250);
     ok(H_SMOKE.skillStates.length === smokeStates0 + 1 && smokeIdOf(H_DIS).length === 1, 'Bekleme sürerken sis tekrar atılamadı');
 
@@ -498,12 +540,12 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
 
     // Bekleme sis atıldığı anda başladı: 14 sn'de hâlâ dolu değil, 15 sn'de yeniden kullanılabilir
     await untilT(14000);
-    H_SMOKE.emit('game:useSkill');
+    H_SMOKE.emit('game:useSkill', { skillId: 'smoke' });
     await sleep(200);
     ok(smokeIdOf(H_DIS).length === 0 && H_SMOKE.skillStates.length === smokeStates0 + 1, '14 sn: sis bombası henüz dolmadı');
     await untilT(15150);
-    H_SMOKE.emit('game:useSkill');
-    const st2 = await once(H_SMOKE, 'game:skillState', 2000).catch(() => null);
+    H_SMOKE.emit('game:useSkill', { skillId: 'smoke' });
+    const st2 = await once(H_SMOKE, 'game:skillState', 2000, (d) => d.skillId === 'smoke').catch(() => null);
     await sleep(200);
     const secondIds = smokeIdOf(H_DIS);
     ok(!!st2 && secondIds.length === 1 && !firstSmokeIds.includes(secondIds[0]) && !posOf(seeker, H_SMOKE.init.youCharId),
@@ -663,7 +705,7 @@ const TEST_CULL_LEFT = Math.min(90, TEST_ROUND_TIME / 2);
       placeNear(22);
       gv.handleInteract('s1');
       ok(task.vipHits === 1 && !vip.dead, '1. vuruş: VIP 1/3');
-      ok(events.some((e) => e.ev === 'game:punch' && e.d.a === me.id && e.d.v === vip.id), 'Vuruşta yumruk/sarsılma animasyonu herkese gönderildi');
+      ok(!events.some((e) => e.ev === 'game:punch'), 'VIP vuruşunda belli eden yumruk animasyonu gönderilmedi');
       gv.handleInteract('s1'); // 0,5 sn dolmadan
       ok(task.vipHits === 1, 'İki vuruş arası 0,5 sn beklemeden vuruş sayılmadı');
       task.lastHitAt -= 600;

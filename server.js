@@ -93,12 +93,12 @@ const CONFIG = {
 
   // Turlar (ortam değişkenleri sadece otomatik testlerde süreleri kısaltmak için)
   ROUND_TIME_OVERRIDE: envNum('ROUND_TIME', 0),      // >0 ise lobi ayarı yerine bu tur süresi (sn) kullanılır (test)
-  SKILL_PICK_TIME: envNum('SKILL_PICK_TIME', 10),    // Tur başı yetenek seçimi süresi (saniye)
+  ROUND_INTRO_TIME: envNum('ROUND_INTRO_TIME', envNum('SKILL_PICK_TIME', 3)), // Tur başı kısa bilgi kartı süresi (saniye)
   ROUND_END_SCREEN_MS: envNum('ROUND_END_MS', 7000), // Tur sonu ekranı
   FINAL_SCREEN_MS: envNum('FINAL_MS', 15000),        // Oyun sonu liderlik tablosu ekranı (15 sn)
 
   // Yetenekler
-  CULL_RATIO: 0.2,                  // Kalabalığı Azalt: hayatta olan NPC'lerin %20'si silinir
+  CULL_RATIO: 0.25,                 // Kalabalığı Azalt: hayatta olan NPC'lerin %25'i silinir
   CULL_USES: 1,                     // Tur başına Kalabalığı Azalt hakkı
   CULL_UNLOCK_LEFT: envNum('CULL_UNLOCK_LEFT', 90),  // Kalan süre <= min(90 sn, tur süresinin yarısı) olunca açılır
   PUFF_TIME_MS: 450,                // Silinen NPC puf efekti süresi (ms)
@@ -106,10 +106,12 @@ const CONFIG = {
   RADAR_FALL_TIME: 0.8,             // Radar Bombası düşme süresi (sn)
   RADAR_SHOW_TIME: 3,               // Radar Bombası sayısının görünme süresi (sn)
   RADAR_COOLDOWN: envNum('RADAR_COOLDOWN', 15),      // Radar Bombası bekleme süresi (sn); sınırsız hak
-  DISGUISE_USES: 2,                 // Turda kıyafet değiştirme hakkı
+  DISGUISE_USES: 3,                 // Turda kıyafet değiştirme hakkı
+  DISGUISE_COOLDOWN: envNum('DISGUISE_COOLDOWN', 5), // Kıyafet değiştirme bekleme süresi (sn)
+  DISGUISE_RING_MS: 1000,           // Kıyafet değiştirince kendi ekranında patlayan parlak halka süresi (ms)
   SMOKE_RADIUS: 90,                 // Sis bombası yarıçapı (birim)
   SMOKE_DURATION: 10,               // Sis süresi (sn)
-  SMOKE_COOLDOWN: 15,               // Sis atıldığı andan itibaren yeniden dolma süresi (sn); hak sınırı yok
+  SMOKE_COOLDOWN: envNum('SMOKE_COOLDOWN', 15),      // Sis atıldığı andan itibaren yeniden dolma süresi (sn); hak sınırı yok
 
   // Görevler
   DIAMONDS_PER_HIDER: 3,    // Her saklananın alması gereken elmas
@@ -121,7 +123,7 @@ const CONFIG = {
   VIP_HIT_RANGE: 30,        // VIP'ye vurmak için en fazla uzaklık (birim)
   VIP_HIT_COOLDOWN_MS: 500, // İki vuruş arası en az bekleme (ms)
   PUNCH_ANIM_MS: 260,       // Yumruk / sarsılma animasyonu süresi (ms)
-  INTERACT_RANGE: 40,       // E tuşunun çalıştığı mesafe (birim)
+  INTERACT_RANGE: 40,       // Boşluk tuşunun çalıştığı mesafe (birim)
   STATUE_SHAPES: ['circle', 'square', 'triangle', 'star'],
   STATUE_COLORS: ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#e67e22'],
 
@@ -553,7 +555,7 @@ io.on('connection', (socket) => {
   });
 
   // ---------- OYUN ----------
-  // Saklanan: E tuşu (elmas al / heykeli incele / VIP'yi öldür)
+  // Saklanan: Boşluk tuşu (elmas al / heykeli incele / VIP'yi öldür)
   socket.on('game:interact', () => {
     const room = getPlayerRoom(socket);
     if (room && room.game) room.game.handleInteract(socket.id);
@@ -582,13 +584,7 @@ io.on('connection', (socket) => {
     if (room && room.game) room.game.handleSeekerMouse(socket.id, pos);
   });
 
-  // Yetenek seçimi (tur başı 10 sn)
-  socket.on('game:pickSkill', ({ skillId } = {}) => {
-    const room = getPlayerRoom(socket);
-    if (room && room.game) room.game.handlePickSkill(socket.id, skillId);
-  });
-
-  // Yetenek kullanımı (Q/R tuşu veya buton)
+  // Yetenek kullanımı (Q/E tuşu veya buton)
   socket.on('game:useSkill', (payload) => {
     const room = getPlayerRoom(socket);
     if (room && room.game) room.game.handleUseSkill(socket.id, payload);
